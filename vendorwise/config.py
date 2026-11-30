@@ -57,7 +57,7 @@ class Settings:
                    embedding_model=os.getenv("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5"),
                    llm_provider=provider,
                    api_key=os.getenv(provider.upper() + "_API_KEY", "").strip(),
-                   model=os.getenv(provider.upper() + "_MODEL", default_model),
+                   model=os.getenv(provider.upper() + "_MODEL", default_model).strip(),
                    base_url=base_url,
                    public_demo=public_demo,
                    max_analyses=positive_env("VENDORWISE_MAX_ANALYSES", 50),
