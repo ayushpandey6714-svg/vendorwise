@@ -174,27 +174,25 @@ health = api("GET", "/health")
 public_demo = bool(health and health.get("public_demo"))
 if health:
     with st.sidebar:
-        st.subheader("⚙️ Runtime")
-        st.write(f"Mode: **{health['mode']}**")
-        st.write(f"Embeddings: **{health['embedding_backend']}**")
-        if health["mode"] == "live":
-            if health.get("provider_configured"):
-                st.success("AI Provider: Connected")
-            else:
-                st.warning("Live AI is not configured. The app owner needs to add the selected provider's API key.")
-            st.caption(f"Shared AI limits: {health.get('ai_requests_per_minute', 20)} req/min · "
-                       f"{health.get('ai_requests_per_day', 100)} req/24h.")
-        if st.session_state.analysis_id:
-            st.caption("Active Analysis ID")
-            st.code(st.session_state.analysis_id, language=None)
+        st.markdown("### 🧾 VendorWise")
+        if health["mode"] == "live" and health.get("provider_configured"):
+            st.success("🟢 Live AI Ready")
+        elif health["mode"] == "live":
+            st.warning("🟡 AI Key Missing")
+        else:
+            st.info("🔵 Sample Mode")
+        st.markdown("""
+**How it works:**
+1. Set your laptop requirements
+2. Upload 1–5 vendor PDFs
+3. Get instant math audit, winner & cited Q&A
+""")
         if st.button("New analysis", key="reset", use_container_width=True):
             for key in ("analysis_id", "quotes", "comparison", "what_if", "answers", "report"):
                 del st.session_state[key]
             st.rerun()
     if health["mode"] == "fixture":
-        st.info("Synthetic sample mode: no AI provider is called. Results use the supplied sample quotations.")
-    else:
-        st.caption("Public portfolio demo: upload only non-confidential quotations. Extracted text is sent to the configured AI provider.")
+        st.info("Sample mode active: using built-in synthetic quotations.")
 
 with st.container(border=True):
     st.subheader("1. Buyer Requirements & Quotations")
