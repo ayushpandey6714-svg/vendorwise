@@ -19,7 +19,7 @@ class Settings:
     llm_provider: str = "openai"
     max_upload_bytes: int = 10 * 1024 * 1024
     max_pages: int = 20
-    timeout_seconds: float = 30.0
+    timeout_seconds: float = 60.0
     max_tool_calls: int = 4
     public_demo: bool = False
     max_demo_analyses: int = 200

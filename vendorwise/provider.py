@@ -85,7 +85,7 @@ class Provider:
                 for attempt in range(2):
                     try:
                         completion = self.call(self.client.chat.completions.parse, model=self.settings.model,
-                            messages=messages, response_format=Extraction, max_tokens=4000,
+                            messages=messages, response_format=Extraction, max_tokens=8000,
                             extra_body=self.chat_options)
                         break
                     except ValidationError as exc:
@@ -108,7 +108,8 @@ class Provider:
         except RateLimitError as exc:
             raise VendorWiseError("Provider quota or rate limit reached. Check your provider's usage dashboard and retry after its limit resets; no fixture fallback was used.", 429) from exc
         except (OpenAIError, ValidationError) as exc:
-            raise VendorWiseError("Provider extraction failed or returned invalid structured data. Check model configuration/API availability; no fixture fallback was used.", 502) from exc
+            detail = str(exc).splitlines()[0][:140]
+            raise VendorWiseError(f"Provider extraction failed ({type(exc).__name__}: {detail}). Check model configuration/API availability; no fixture fallback was used.", 502) from exc
 
     @property
     def chat_options(self):
