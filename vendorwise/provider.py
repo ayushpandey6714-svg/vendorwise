@@ -85,7 +85,7 @@ class Provider:
                 for attempt in range(2):
                     try:
                         completion = self.call(self.client.chat.completions.parse, model=self.settings.model,
-                            messages=messages, response_format=Extraction, max_tokens=12000,
+                            messages=messages, response_format=Extraction, max_tokens=4000,
                             extra_body=self.chat_options)
                         break
                     except ValidationError as exc:

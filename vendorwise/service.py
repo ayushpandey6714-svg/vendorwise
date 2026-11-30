@@ -1,4 +1,5 @@
 """Application layer: transactions, file isolation and orchestration."""
+from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 import hashlib
 import json
@@ -65,7 +66,8 @@ class Service:
                 raise VendorWiseError("Upload at least one PDF before extraction.", 409)
             if a.quotes:
                 return a.quotes
-            quotes = [self.provider.extract(d) for d in a.documents]
+            with ThreadPoolExecutor(max_workers=max(1, len(a.documents))) as pool:
+                quotes = list(pool.map(self.provider.extract, a.documents))
             a.quotes = quotes
             self.index(a).build(a)
             self.repo.save(a)
