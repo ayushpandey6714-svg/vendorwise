@@ -178,7 +178,7 @@ if health:
         if health["mode"] == "live" and health.get("provider_configured"):
             st.success("🟢 Live AI Ready")
         elif health["mode"] == "live":
-            st.warning("🟡 AI Key Missing")
+            st.warning("🟡 Live AI is not configured (API key missing)")
         else:
             st.info("🔵 Sample Mode")
         st.markdown("""
