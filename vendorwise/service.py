@@ -66,7 +66,9 @@ class Service:
                 raise VendorWiseError("Upload at least one PDF before extraction.", 409)
             if a.quotes:
                 return a.quotes
-            with ThreadPoolExecutor(max_workers=min(2, max(1, len(a.documents)))) as pool:
+            # Free-tier providers (Gemini/OpenRouter) drop concurrent bursts with 503/429; run sequentially so sticky model fallback applies immediately.
+            workers = 1 if (self.settings.mode == "live" and self.settings.llm_provider in ("gemini", "openrouter")) else min(2, max(1, len(a.documents)))
+            with ThreadPoolExecutor(max_workers=workers) as pool:
                 quotes = list(pool.map(self.provider.extract, a.documents))
             a.quotes = quotes
             self.index(a).build(a)

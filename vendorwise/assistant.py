@@ -115,9 +115,14 @@ def chat_answer(question: str, runner: ToolRunner, provider) -> AnswerDraft:
     calls_used = 0
     try:
         for _ in range(provider.settings.max_tool_calls):
-            response = provider.call(provider.client.chat.completions.create, model=provider.settings.model,
-                messages=messages, tools=tools, tool_choice="required" if calls_used == 0 else "auto",
-                max_tokens=4000, extra_body=provider.chat_options)
+            choice = "required" if calls_used == 0 else "auto"
+            response = provider.call_resilient(
+                lambda model, tc=choice: provider.call(
+                    provider.client.chat.completions.create, model=model,
+                    messages=messages, tools=tools, tool_choice=tc,
+                    max_tokens=4000, extra_body=provider.chat_options,
+                )
+            )
             if not response.choices:
                 raise VendorWiseError("Provider returned no assistant response.", 502)
             message = response.choices[0].message
@@ -140,9 +145,13 @@ def chat_answer(question: str, runner: ToolRunner, provider) -> AnswerDraft:
                     runner.activity.append(Activity(tool=name, outcome="Rejected: " + str(exc)))
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})
         messages[0]["content"] = SYSTEM + " Return a concise final answer with citation IDs. No more tools are available."
-        completion = provider.call(provider.client.chat.completions.parse, model=provider.settings.model,
-            messages=messages, response_format=AnswerDraft, max_tokens=4000,
-            extra_body=provider.chat_options)
+        completion = provider.call_resilient(
+            lambda model: provider.call(
+                provider.client.chat.completions.parse, model=model,
+                messages=messages, response_format=AnswerDraft, max_tokens=4000,
+                extra_body=provider.chat_options,
+            )
+        )
         draft = completion.choices[0].message.parsed if completion.choices else None
         if draft is None:
             raise VendorWiseError("Provider refused or did not finish an answer.", 502)
@@ -177,10 +186,14 @@ def ask(analysis, request: AskRequest, index, provider) -> Answer:
         calls_used = 0
         try:
             for _ in range(provider.settings.max_tool_calls):
-                response = provider.call(provider.client.responses.create, model=provider.settings.model,
-                    instructions=SYSTEM, input=transcript, tools=tools,
-                    tool_choice="required" if calls_used == 0 else "auto",
-                    parallel_tool_calls=False, max_output_tokens=2500, store=False)
+                choice = "required" if calls_used == 0 else "auto"
+                response = provider.call_resilient(
+                    lambda model, tc=choice: provider.call(
+                        provider.client.responses.create, model=model,
+                        instructions=SYSTEM, input=transcript, tools=tools,
+                        tool_choice=tc, parallel_tool_calls=False, max_output_tokens=2500, store=False,
+                    )
+                )
                 transcript.extend(response.output)
                 calls = [item for item in response.output if item.type == "function_call"]
                 if not calls:
@@ -196,12 +209,18 @@ def ask(analysis, request: AskRequest, index, provider) -> Answer:
                         runner.activity.append(Activity(tool=call.name, outcome="Rejected: " + str(exc)))
                     transcript.append({"type": "function_call_output", "call_id": call.call_id,
                                        "output": json.dumps(result)})
-            response = provider.call(provider.client.responses.parse, model=provider.settings.model,
-                instructions=SYSTEM + " Return a concise final answer with citation IDs. No more tools are available.",
-                input=transcript, text_format=AnswerDraft, max_output_tokens=2500, store=False)
+            response = provider.call_resilient(
+                lambda model: provider.call(
+                    provider.client.responses.parse, model=model,
+                    instructions=SYSTEM + " Return a concise final answer with citation IDs. No more tools are available.",
+                    input=transcript, text_format=AnswerDraft, max_output_tokens=2500, store=False,
+                )
+            )
             draft = response.output_parsed
             if draft is None:
                 raise VendorWiseError("Provider refused or did not finish an answer.", 502)
+        except RateLimitError as exc:
+            raise VendorWiseError("Provider quota or rate limit reached. Check your provider's usage dashboard and retry after its limit resets; no canned fallback was used.", 429) from exc
         except (OpenAIError, ValidationError) as exc:
             raise VendorWiseError("Assistant provider request failed. Check model/API availability; no canned fallback was used.", 502) from exc
     citations = validate_citations(draft, list(runner.retrieved.values()),

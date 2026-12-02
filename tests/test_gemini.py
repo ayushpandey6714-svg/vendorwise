@@ -160,3 +160,57 @@ def test_gemini_extraction_failure_never_returns_fixtures(settings, quote_factor
     with pytest.raises(VendorWiseError) as error:
         provider.extract(doc)
     assert error.value.status_code == (429 if failure == "quota" else 502)
+
+
+@pytest.mark.mocked
+def test_gemini_retries_and_rotates_healthy_model_on_503_and_404(settings, quote_factory, monkeypatch):
+    monkeypatch.setattr("vendorwise.provider.time.sleep", lambda *_: None)
+    quote = quote_factory()
+    models_seen = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        models_seen.append(body["model"])
+        if body["model"] == "gemini-3.5-flash-lite":
+            return httpx.Response(503, json={"error": {"message": "Model overloaded", "code": 503}})
+        return completion({"role": "assistant", "content": Extraction(
+            supported=True, reason="", quote=quote).model_dump_json()})
+
+    provider = provider_for(settings, handler)
+    doc = read_pdf((ROOT / "samples/vendor_c.pdf").read_bytes(), quote.filename, quote.document_id)
+    assert provider.extract(doc).stated_total == quote.stated_total
+    assert models_seen == ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash"]
+    # Subsequent extractions stay on the healthy model directly.
+    models_seen.clear()
+    assert provider.extract(doc).stated_total == quote.stated_total
+    assert models_seen == ["gemini-3.8-flash"]
+
+
+@pytest.mark.mocked
+def test_gemini_immediately_rotates_on_404_and_never_masks_all_503(settings, quote_factory, monkeypatch):
+    monkeypatch.setattr("vendorwise.provider.time.sleep", lambda *_: None)
+    quote = quote_factory()
+    seen_404 = []
+
+    def handler_404(request):
+        body = json.loads(request.content)
+        seen_404.append(body["model"])
+        if body["model"] == "gemini-2.0-flash":
+            return httpx.Response(404, json={"error": {"message": "Not found", "code": 404}})
+        return completion({"role": "assistant", "content": Extraction(
+            supported=True, reason="", quote=quote).model_dump_json()})
+
+    from dataclasses import replace as dc_replace
+    s404 = dc_replace(settings, mode="live", llm_provider="gemini", api_key="test-key",
+                      model="gemini-2.0-flash", base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
+    provider = Provider(s404)
+    provider._client = OpenAI(api_key=s404.api_key, base_url=s404.base_url,
+                              max_retries=0, http_client=httpx.Client(transport=httpx.MockTransport(handler_404)))
+    doc = read_pdf((ROOT / "samples/vendor_c.pdf").read_bytes(), quote.filename, quote.document_id)
+    assert provider.extract(doc).stated_total == quote.stated_total
+    assert seen_404 == ["gemini-2.0-flash", "gemini-3.8-flash"]
+
+    all_503_provider = provider_for(settings, lambda r: httpx.Response(503, json={"error": {"message": "Overloaded"}}))
+    with pytest.raises(VendorWiseError) as error:
+        all_503_provider.extract(doc)
+    assert error.value.status_code == 502
