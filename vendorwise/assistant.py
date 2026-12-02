@@ -104,6 +104,19 @@ def fixture_answer(question: str, runner: ToolRunner) -> AnswerDraft:
                        citation_ids=[c.citation_id for c in relevant], evidence_absent=False, conflict=False)
 
 
+def _final_answer_instructions(runner: ToolRunner) -> str:
+    if runner.retrieved:
+        allowed = json.dumps(list(runner.retrieved.keys()))
+        return (
+            SYSTEM
+            + f" Return a concise final answer. No more tools are available. Set citation_ids ONLY from these exact search_documents citation_id values (never document_id UUIDs or filenames): {allowed}."
+        )
+    return (
+        SYSTEM
+        + " Return a concise final answer. No more tools are available. No search_documents passages were retrieved, so citation_ids MUST be [] (never put document_id UUIDs, filenames, or invented IDs in citation_ids)."
+    )
+
+
 def chat_answer(question: str, runner: ToolRunner, provider) -> AnswerDraft:
     """Use compatible Chat Completions endpoints with bounded server tools."""
     tools = [pydantic_function_tool(schema, name=name, description=DESCRIPTIONS[name])
@@ -144,7 +157,7 @@ def chat_answer(question: str, runner: ToolRunner, provider) -> AnswerDraft:
                     result = {"error": str(exc)}
                     runner.activity.append(Activity(tool=name, outcome="Rejected: " + str(exc)))
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})
-        messages[0]["content"] = SYSTEM + " Return a concise final answer with citation IDs. No more tools are available."
+        messages[0]["content"] = _final_answer_instructions(runner)
         completion = provider.call_resilient(
             lambda model: provider.call(
                 provider.client.chat.completions.parse, model=model,
@@ -212,7 +225,7 @@ def ask(analysis, request: AskRequest, index, provider) -> Answer:
             response = provider.call_resilient(
                 lambda model: provider.call(
                     provider.client.responses.parse, model=model,
-                    instructions=SYSTEM + " Return a concise final answer with citation IDs. No more tools are available.",
+                    instructions=_final_answer_instructions(runner),
                     input=transcript, text_format=AnswerDraft, max_output_tokens=2500, store=False,
                 )
             )
