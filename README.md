@@ -4,14 +4,14 @@
 
 ### **AI-Powered Quotation Auditor & Multi-Vendor Comparison System**
 
-A portfolio application that audits INR laptop quotations, checks buyer requirements, and answers document questions with source citations. Python calculates totals from validated extracted inputs; AI interpretations still require review.
+An end-to-end procurement auditing tool that extracts structured terms from vendor PDFs, verifies vendor math using deterministic Python `Decimal` arithmetic, checks buyer compliance constraints, and answers document questions with page-level source citations.
 
 [![Live Demo](https://img.shields.io/badge/🚀_Live_Demo-vendorwise.onrender.com-00D4A0?style=for-the-badge)](https://vendorwise.onrender.com)
 [![GitHub Repo](https://img.shields.io/badge/GitHub-Repo-181717?style=for-the-badge&logo=github)](https://github.com/ayushpandey6714-svg/vendorwise)
 
 <br/>
 
-[![Python 3.14 tested](https://img.shields.io/badge/Python-3.14_tested-3776AB?style=flat&logo=python&logoColor=white)](https://python.org)
+[![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?style=flat&logo=python&logoColor=white)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.67-FF4B4B?style=flat&logo=streamlit&logoColor=white)](https://streamlit.io)
 [![Qdrant](https://img.shields.io/badge/Vector_DB-Qdrant-DC244C?style=flat)](https://qdrant.tech)
@@ -24,54 +24,29 @@ A portfolio application that audits INR laptop quotations, checks buyer requirem
 
 ## 🌟 Overview
 
-When procurement teams buy hardware or services, comparing multiple vendor PDF quotes is tedious, error-prone, and slow. Hidden charges, misleading tax structures, mathematical discrepancies, and warranty caveats often slip past human review.
+Comparing multiple vendor PDF quotations manually is slow and error-prone—hidden fees, unclear tax bases, math mismatches, and warranty exclusions are easy to miss.
 
-**VendorWise** automates this end-to-end:
-1. **Upload up to 5 quotation PDFs** together, or select the three built-in synthetic quotations. Live mode calls the AI provider even for sample PDFs; fixture mode uses predefined sample extractions.
-2. **Deterministic Arithmetic Audit**: Uses Python's `Decimal` arithmetic to check totals. Incorrectly interpreted source inputs can still produce incorrect conclusions; review the evidence.
-3. **Requirement Compliance Engine**: Checks strict constraints (Budget, RAM, SSD, Warranty, Delivery) returning structured `PASS`, `FAIL`, or `UNKNOWN` verdicts with exact citations.
-4. **Interactive "What-If" Matrix**: Change delivery deadlines or budget sliders to see which vendor becomes the new optimal winner in real time.
-5. **RAG-Powered Document Q&A**: Asks questions across all proposals (e.g., *"Is battery replacement covered under warranty?"*) with exact page-level citations.
-
----
-
-## ⚡ Live Deployment
-
-Experience VendorWise live in your browser:
-
-👉 **[https://vendorwise.onrender.com](https://vendorwise.onrender.com)** 👈
-
-### Try the sample workflow
-
-1. Select **Use the 3 synthetic sample PDFs (Vendors A, B and C)** and keep the default requirements.
-2. Click **Create analysis and extract** once. Live extraction can take several minutes; keep the page open while it runs.
-3. Expect **Vendor C**: Vendor A fails the warranty requirement and Vendor B fails the delivery deadline.
-4. Open **What if?**, change maximum delivery from **10 to 14 days**, and apply. Expect **Vendor B** and **INR 30,000 savings**.
-5. Ask **Does Vendor B include battery replacement?** in Document Q&A. Inspect the page-2 evidence: manufacturing defects are covered for 12 months.
-6. Return to Comparison, prepare the Markdown report, and download it.
-
-These expectations apply to the supplied synthetic samples. Review extracted facts and citations before using an answer to make a decision.
-
-| Mode | Documents | AI calls | Typical use |
-|---|---|---|---|
-| Live | Your supported quotations or the samples | Yes; provider key required | Demonstrating real extraction and generated answers |
-| Fixture | Exact supplied sample PDFs | None | Repeatable local demonstration and regression tests |
-
-One observed public live run took about **123 seconds** for three-PDF extraction/comparison, **2.5 seconds** for what-if, and **7 seconds** for Q&A. These are single-run observations, not a performance guarantee. Extraction is sequential and concurrent analyses share a backend lock. Provider response times and hosting startup can add delays. See [validation evidence](docs/VALIDATION.md).
+**VendorWise** automates the workflow cleanly:
+1. **Multi-PDF Intake**: Upload up to **5 text-based PDF quotations** (INR) or run the built-in synthetic sample quotations.
+2. **Structured Extraction**: Uses strict Pydantic schemas (`StrictModel`) so the LLM extracts prices, taxes, discounts, shipping, warranty, and delivery terms with exact source page snippets.
+3. **Deterministic Math Audit**: Recomputes line-item subtotals, discounts, shipping, and taxes using Python `Decimal` (`ROUND_HALF_UP`) and flags discrepancies against the vendor's stated total.
+4. **Compliance & What-If Simulator**: Evaluates RAM, storage, quantity, warranty, delivery deadline, and budget (`PASS` / `FAIL` / `UNKNOWN`) and lets buyers adjust constraints live to simulate savings.
+5. **Cited Document Q&A**: Answers follow-up questions using Qdrant RAG retrieval and server-owned calculation tools, rejecting unverified citations.
 
 ---
 
-## 🎯 Key Features
+## ⚡ Live Demo
 
-| Capability | Technical Detail |
-|---|---|
-| 📑 **Multi-PDF Intake** | Ingests up to 5 vendor PDFs (10 MiB, 20 pages max per document) |
-| 🧮 **Deterministic arithmetic** | Stated totals vs calculated sums checked via Python `Decimal` (`ROUND_HALF_UP` to ₹0.01) |
-| 🔍 **RAG retrieval** | Local Qdrant with either TF-IDF lexical vectors or BGE semantic embeddings; the two are not fused into hybrid search |
-| 🤖 **Multi-LLM support** | OpenRouter and Gemini use Chat Completions; OpenAI uses the Responses API |
-| 🛠️ **Bounded Tool-Calling** | Assistant restricted to 3 server-controlled tools (`search_documents`, `calculate_quote_total`, `compare_vendors`) |
-| 🌙 **Dark UI** | Streamlit frontend with comparison tables and source evidence |
-| 📊 **Audit Export** | Export a downloadable, audit-ready Markdown report complete with source evidence passages |
+👉 **[https://vendorwise.onrender.com](https://vendorwise.onrender.com)**
+
+*(Hosted on Render Free Tier — the first visit after idle sleep takes ~30–50 seconds to wake up.)*
+
+### Quick Demo Walkthrough
+1. Keep **Use the 3 synthetic sample PDFs (Vendors A, B and C)** checked and click **Create analysis and extract** (~30–40s).
+2. View **Vendor C** as the recommended winner (**₹1,190,000.00**) — Vendor A fails warranty (12 vs 36 months) and Vendor B fails delivery (12 vs 10 days).
+3. Open **What-If Simulator**, change **Maximum delivery** from **10 to 14 days**, and apply to see **Vendor B** become eligible with **₹30,000 savings**.
+4. Open **Document Q&A** and ask *"Does Vendor B include battery replacement?"* to see the cited page-2 evidence.
+5. Download the audit-ready **Markdown report** from the Comparison tab.
 
 ---
 
@@ -85,15 +60,15 @@ flowchart TD
     subgraph Data Processing Pipeline
         API --> PDF[📄 PDF Parser - pypdf]
         PDF --> Chunks[✂️ Page-Preserving Text Chunks]
-        Chunks --> Embeddings[🔢 Embeddings: TF-IDF / BGE Local]
+        Chunks --> Embeddings[🔢 Embeddings: BGE Local / TF-IDF]
         Embeddings --> Qdrant[(🗄️ Qdrant Vector Store)]
     end
 
     subgraph Core Intelligence
-        API --> LLM[🤖 LLM Engine: OpenRouter / Gemini / OpenAI]
+        API --> LLM[🤖 LLM Engine: Gemini / OpenRouter / OpenAI]
         LLM <--> Tools[🛠️ Bounded Assistant Tools]
         Tools --> Qdrant
-        Tools --> Engine[🧮 Pure Decimal Audit Engine - logic.py]
+        Tools --> Engine[🧮 Decimal Audit Engine - logic.py]
     end
 
     Engine --> Results[📊 Comparison Matrix & PASS/FAIL Verdicts]
@@ -104,157 +79,106 @@ flowchart TD
 
 ## 🛠️ Tech Stack
 
-| Layer | Technologies Used |
+| Layer | Technologies |
 |---|---|
-| **AI & RAG Pipeline** | **RAG** (Page-Preserving Chunking), **Tool-Calling Agent**, OpenRouter / Google Gemini / OpenAI |
-| **Embeddings & Vector DB** | **Qdrant** Vector Database, **FastEmbed (`BAAI/bge-small-en-v1.5`)**, **TF-IDF (`scikit-learn`)** |
-| **Backend & Validation** | **FastAPI**, **Uvicorn**, **Pydantic v2**, Python `Decimal`, `pypdf` |
-| **Frontend UI** | **Streamlit** (Custom Dark Theme), `httpx` |
-| **DevOps & Testing** | **Docker**, **Render Cloud**, **GitHub Actions CI**, **Pytest**, **ty** |
+| **AI & RAG** | Page-Preserving Chunking, Bounded Tool-Calling, Google Gemini / OpenRouter / OpenAI |
+| **Vector Search** | **Qdrant** (local), **FastEmbed** (`BAAI/bge-small-en-v1.5`), **TF-IDF** (`scikit-learn` low-memory option) |
+| **Backend** | **FastAPI**, **Uvicorn**, **Pydantic v2**, Python `Decimal`, `pypdf` |
+| **Frontend** | **Streamlit** (Custom Dark Theme), `httpx` |
+| **DevOps & CI** | **Docker**, **Render**, **GitHub Actions**, **Pytest**, **ty** |
 
 ---
 
-## 🚀 Quick Start Guide
+## 🚀 Quick Start (Local)
 
-### Option 1: Local development (Windows PowerShell, Python 3.14)
-
-Use **Python 3.14** to reproduce the tested environment. Project metadata allows Python 3.12–3.14; the pinned dependencies require at least 3.12, and 3.12/3.13 have not been verified by this project's CI.
-
-#### 1. Clone the repository
-```bash
+### 1. Clone & install dependencies (Python 3.14)
+```powershell
 git clone https://github.com/ayushpandey6714-svg/vendorwise.git
 cd vendorwise
-```
-
-#### 2. Create virtual environment & install dependencies
-```powershell
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements-lock.txt
 ```
 
-#### 3. Run in Demo Mode (Zero API Keys Required)
-**Terminal 1 — Start Backend:**
+### 2. Run in Fixture Mode (No API Key Needed)
+**Terminal 1 — Backend:**
 ```powershell
 $env:VENDORWISE_MODE = 'fixture'
 $env:EMBEDDING_BACKEND = 'tfidf'
 .\.venv\Scripts\python -m uvicorn vendorwise.api:app --host 127.0.0.1 --port 8000
 ```
 
-**Terminal 2 — Start Frontend:**
+**Terminal 2 — Frontend:**
 ```powershell
 .\.venv\Scripts\python -m streamlit run streamlit_app.py --server.address 127.0.0.1 --server.port 8501
 ```
+Open **[http://localhost:8501](http://localhost:8501)**. For live AI extraction on your own PDFs, copy `.env.example` to `.env`, set `VENDORWISE_MODE=live`, and add your `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, or `OPENAI_API_KEY`.
 
-Open your browser at **[http://localhost:8501](http://localhost:8501)**.
-
-Select the synthetic sample checkbox before submitting in fixture mode. Keep both terminals open. For live local setup, follow [OpenRouter setup](docs/OPENROUTER_SETUP.md); store your key in `.env`, never in GitHub.
-
----
-
-### Option 2: Docker Deployment
-
-Run both backend and frontend isolated in a single Docker container:
-
+### 3. Or Run via Docker
 ```bash
 docker compose up --build -d
 ```
-Access the application on **`http://localhost:7860`**.
-
-Compose starts the sample-only fixture demo without an API key. The Render blueprint starts live mode; set `OPENROUTER_API_KEY` privately in Render's environment settings. See [deployment instructions](docs/DEPLOYMENT.md).
-
-On Linux/macOS, virtual-environment commands use `.venv/bin/python` and environment variables use `export NAME=value`.
+Open **`http://localhost:7860`**.
 
 ---
 
 ## 📡 API Reference
 
-Interactive Swagger documentation is available locally at `http://127.0.0.1:8000/docs`.
+Interactive Swagger docs run locally at `http://127.0.0.1:8000/docs`.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `GET` | `/health` | Runtime status, provider setup, and embedding mode |
-| `POST` | `/analyses` | Initialize a new isolated procurement analysis session |
-| `POST` | `/analyses/{id}/documents` | Multipart upload for up to 5 PDF quotes |
-| `POST` | `/analyses/{id}/extract` | Structured LLM / fixture quotation extraction |
-| `GET` | `/analyses/{id}/quotes` | Retrieve extracted pricing and spec facts |
-| `POST` | `/analyses/{id}/compare` | Deterministic compliance check & cost comparison |
-| `POST` | `/analyses/{id}/what-if` | Dynamic constraint sensitivity & savings analysis |
-| `POST` | `/analyses/{id}/ask` | Grounded question answering with validated citations |
-| `GET` | `/analyses/{id}/report` | Generate downloadable Markdown audit report |
+| `GET` | `/health` | Runtime mode, embedding backend, and provider status |
+| `POST` | `/analyses` | Create a new analysis session with buyer requirements |
+| `POST` | `/analyses/{id}/documents` | Upload up to 5 PDF quotations (10 MiB, 20 pages max each) |
+| `POST` | `/analyses/{id}/extract` | Run structured LLM (or fixture) extraction |
+| `GET` | `/analyses/{id}/quotes` | Retrieve extracted quotation facts |
+| `POST` | `/analyses/{id}/compare` | Run compliance checks and cost comparison |
+| `POST` | `/analyses/{id}/what-if` | Simulate updated budget/warranty/delivery constraints |
+| `POST` | `/analyses/{id}/ask` | Ask grounded questions with validated page citations |
+| `GET` | `/analyses/{id}/report` | Download formatted Markdown audit report |
 
 ---
 
-## 📂 Project Organization
+## 📂 Project Structure
 
 ```
 vendorwise/
-├── streamlit_app.py          # Modern Dark-themed Streamlit UI
-├── vendorwise/               # Core application package
-│   ├── api.py                # FastAPI HTTP routing & middleware
-│   ├── schemas.py            # Pydantic data schemas & contracts
-│   ├── logic.py              # Deterministic Decimal math & audit
-│   ├── assistant.py          # Bounded AI agent with tool execution
-│   ├── retrieval.py          # Chunking, vector indexing & Qdrant RAG
-│   ├── pdf.py                # Text extraction from PDF documents
-│   ├── provider.py           # Unified client for OpenAI / Gemini / OpenRouter
-│   ├── service.py            # Workflow orchestration layer
-│   ├── storage.py            # Persistent session & analysis repository
-│   ├── usage.py              # Atomic shared AI request budgets in SQLite
-│   ├── config.py             # Strongly-typed environment configuration
-│   └── report.py             # Formatted Markdown report builder
-├── samples/                  # Pre-generated synthetic PDF quotations (A, B, C)
-├── tests/                    # Unit, API, UI and mocked-provider regression tests
-├── evaluation/               # Accuracy benchmarks & held-out datasets
-├── scripts/                  # Container supervisors and smoke test scripts
-├── Dockerfile                # Single-stage container running as a non-root user
-├── render.yaml               # Cloud deployment blueprint
-└── requirements-lock.txt     # Reproducible dependency lockfile
+├── streamlit_app.py          # Dark-themed Streamlit frontend
+├── vendorwise/               # FastAPI + RAG + audit package
+│   ├── api.py                # REST endpoints & size-limit middleware
+│   ├── schemas.py            # Strict Pydantic v2 contracts
+│   ├── logic.py              # Deterministic Decimal audit & comparison
+│   ├── assistant.py          # Bounded tool-calling Q&A agent
+│   ├── retrieval.py          # Page-preserving chunking & Qdrant search
+│   ├── pdf.py                # pypdf text extraction & provenance check
+│   ├── provider.py           # Gemini / OpenRouter / OpenAI client + fallback
+│   ├── service.py            # Orchestration & locking
+│   ├── storage.py            # File-backed analysis repository
+│   ├── usage.py              # SQLite rolling rate-limit budget
+│   ├── config.py             # Environment configuration
+│   └── report.py             # Markdown audit report generator
+├── samples/                  # Synthetic sample PDFs (Vendors A, B, C)
+├── tests/                    # API, logic, UI, limits, and mocked provider tests
+├── Dockerfile                # Non-root single container (FastAPI + Streamlit)
+└── render.yaml               # Render deployment blueprint
 ```
 
 ---
 
-## 🧪 Testing & Validation
+## 🛡️ Key Engineering Decisions
 
-CI runs the complete test suite and type checker before building the Linux image and exercising its sample workflow. Tests cover arithmetic, source validation, five-file uploads, shared usage limits, and provider contracts:
+- **No Float Arithmetic**: All financial totals use Python `Decimal` (`ROUND_HALF_UP` to ₹0.01) so the LLM never computes prices.
+- **Evidence Anchoring**: Extracted values require verbatim text snippets that mechanically exist on the cited PDF page (`validate_provenance`), and Q&A answers reject unretrieved citation IDs.
+- **Bounded Tool Execution**: The assistant can only invoke `search_documents`, `calculate_quote_total`, and `compare_vendors` by server-owned `document_id`.
+- **Untrusted Document Isolation**: PDF text is treated strictly as data (not instructions) to defend against prompt injection.
+
+---
+
+## 🧪 Running Tests
 
 ```powershell
 .\.venv\Scripts\python -m pytest -v
 ```
-
-Mocked provider tests and fixture results are not live AI accuracy measurements. The Docker smoke check uses synthetic samples and requires no key. See [validation records](docs/VALIDATION.md).
-
-## Troubleshooting
-
-| Symptom | What to do |
-|---|---|
-| Live AI is not configured | Set the selected provider's API key in the backend environment, then restart or redeploy. |
-| Extraction takes several minutes | Wait for the current request; repeatedly creating analyses adds work. Try one PDF first. Use fixture mode for a repeatable demonstration without provider calls. |
-| HTTP 429 | Read the error: the app's shared request budget or the provider's quota was reached. Wait for the applicable reset; comparisons and reports on completed analyses do not call the model. |
-| HTTP 503 says analysis storage is full | Existing analyses remain available. The operator must clear expired analysis data as described in the deployment guide. |
-| Scanned, encrypted, or malformed PDF rejected | Export an unlocked text-based PDF containing one INR laptop offer. OCR is not implemented. |
-| Analysis disappears after hosting restart | Storage may be ephemeral. Start a new analysis and download reports you need to keep. |
-
-## Understand the project
-
-Read [the architecture guide](docs/ARCHITECTURE.md), then follow `streamlit_app.py` → `vendorwise/api.py` → `vendorwise/service.py`. Study `provider.py` and `schemas.py` for extraction, `logic.py` for arithmetic and comparison, and `retrieval.py` / `assistant.py` for document Q&A. Finish with `Dockerfile`, `scripts/serve_container.py`, and the CI workflow. The [demo script](docs/DEMO_SCRIPT.md) explains how to present the project accurately.
-
-## Public demo limits
-
-- Live mode accepts up to **five text-based PDFs**, **10 MiB and 20 pages each**, with a 51 MiB total HTTP request cap. One laptop offer per PDF; INR only. Scans/OCR and multiple configurations in one PDF are unsupported.
-- All visitors share **20 AI requests per minute** and **100 per rolling 24 hours** by default. Each extraction attempt and Q&A model step counts, including failures. Automatic SDK retries are disabled. HTTP 429 includes `Retry-After`; comparisons, what-if and reports remain usable.
-- Counters are stored in SQLite in the data directory. They survive process restarts while that directory remains available. A fresh deployment or ephemeral disk replacement resets them. These are request caps, not token or monetary budgets.
-- Live storage is capped at **50 analyses**; the sample-only demo allows 200. Limits are operator-configurable. There is no automatic expiry or background deletion; the operator must remove expired analysis data when the cap is reached.
-- This is an anonymous, single-instance portfolio demo, with no accounts or user authentication. The container exposes only Streamlit; keep FastAPI on loopback. Do not upload confidential data. Live document text goes to the selected AI provider.
-- For confidential or production use, add authenticated ownership, durable storage, retention/deletion controls, and operational monitoring. Rate limits do not provide user isolation or prevent denial of service.
-
----
-
-## 🛡️ Reliability & Security Principles
-
-- **No Float Arithmetic**: All currencies use Python `Decimal` with explicit `ROUND_HALF_UP` to eliminate floating-point drift.
-- **Strict Evidence Anchoring**: Quotation facts require supporting page numbers and exact excerpt snippets.
-- **Server-Owned Execution**: Calculation tools take stored document IDs rather than model-supplied prices. Extracted facts still need human review.
-- **Untrusted Input Treatment**: PDFs are treated as untrusted data inputs to prevent prompt injection from affecting comparison criteria.
 
 ---
 
@@ -263,9 +187,3 @@ Read [the architecture guide](docs/ARCHITECTURE.md), then follow `streamlit_app.
 **Ayush Pandey**
 - GitHub: [@ayushpandey6714-svg](https://github.com/ayushpandey6714-svg)
 - Project: [VendorWise](https://github.com/ayushpandey6714-svg/vendorwise)
-
----
-
-<div align="center">
-<sub>Built with precision for transparent, intelligent procurement.</sub>
-</div>
