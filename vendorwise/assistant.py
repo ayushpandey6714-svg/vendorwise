@@ -104,16 +104,30 @@ def fixture_answer(question: str, runner: ToolRunner) -> AnswerDraft:
                        citation_ids=[c.citation_id for c in relevant], evidence_absent=False, conflict=False)
 
 
-def _final_answer_instructions(runner: ToolRunner) -> str:
+def _final_answer_note(runner: ToolRunner) -> str:
     if runner.retrieved:
         allowed = json.dumps(list(runner.retrieved.keys()))
         return (
-            SYSTEM
-            + f" Return a concise final answer. No more tools are available. Set citation_ids ONLY from these exact search_documents citation_id values (never document_id UUIDs or filenames): {allowed}."
+            "No more tools are available. Return the final JSON AnswerDraft now. "
+            f"Set citation_ids ONLY to exact strings copied verbatim from this list (never document_id UUIDs, filenames, or modified IDs): {allowed}."
         )
     return (
-        SYSTEM
-        + " Return a concise final answer. No more tools are available. No search_documents passages were retrieved, so citation_ids MUST be [] (never put document_id UUIDs, filenames, or invented IDs in citation_ids)."
+        "No more tools are available. Return the final JSON AnswerDraft now. "
+        "No search_documents passages were retrieved, so citation_ids MUST be an empty list [] "
+        "(never put document_id UUIDs, filenames, or invented IDs in citation_ids)."
+    )
+
+
+def _final_answer_instructions(runner: ToolRunner) -> str:
+    return SYSTEM + " " + _final_answer_note(runner)
+
+
+def _citation_repair_note(runner: ToolRunner, draft: AnswerDraft, exc: VendorWiseError) -> str:
+    allowed = json.dumps(list(runner.retrieved.keys()))
+    return (
+        f"Your draft failed validation ({exc}). Invalid citation_ids={json.dumps(draft.citation_ids)}. "
+        f"Return the corrected AnswerDraft JSON using ONLY exact strings from valid_citation_ids={allowed} "
+        "(use [] when valid_citation_ids is [] and you used compare_vendors/calculate_quote_total)."
     )
 
 
@@ -158,16 +172,28 @@ def chat_answer(question: str, runner: ToolRunner, provider) -> AnswerDraft:
                     runner.activity.append(Activity(tool=name, outcome="Rejected: " + str(exc)))
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})
         messages[0]["content"] = _final_answer_instructions(runner)
-        completion = provider.call_resilient(
-            lambda model: provider.call(
-                provider.client.chat.completions.parse, model=model,
-                messages=messages, response_format=AnswerDraft, max_tokens=4000,
-                extra_body=provider.chat_options,
+        messages.append({"role": "user", "content": _final_answer_note(runner)})
+        has_calculations = bool(runner.calculations) or runner.comparison is not None
+        draft: AnswerDraft | None = None
+        for attempt in range(2):
+            completion = provider.call_resilient(
+                lambda model: provider.call(
+                    provider.client.chat.completions.parse, model=model,
+                    messages=messages, response_format=AnswerDraft, max_tokens=4000,
+                    extra_body=provider.chat_options,
+                )
             )
-        )
-        draft = completion.choices[0].message.parsed if completion.choices else None
-        if draft is None:
-            raise VendorWiseError("Provider refused or did not finish an answer.", 502)
+            draft = completion.choices[0].message.parsed if completion.choices else None
+            if draft is None:
+                raise VendorWiseError("Provider refused or did not finish an answer.", 502)
+            try:
+                validate_citations(draft, list(runner.retrieved.values()), has_calculations)
+                return draft
+            except VendorWiseError as exc:
+                if attempt:
+                    raise
+                messages.append({"role": "user", "content": _citation_repair_note(runner, draft, exc)})
+        assert draft is not None
         return draft
     except RateLimitError as exc:
         raise VendorWiseError("Provider quota or rate limit reached. Check your provider's usage dashboard and retry after its limit resets; no canned fallback was used.", 429) from exc

@@ -214,3 +214,30 @@ def test_gemini_immediately_rotates_on_404_and_never_masks_all_503(settings, quo
     with pytest.raises(VendorWiseError) as error:
         all_503_provider.extract(doc)
     assert error.value.status_code == 502
+
+
+@pytest.mark.mocked
+def test_gemini_repairs_invalid_citation_once_when_corrected(client, ready_analysis):
+    aid, quotes = ready_analysis()
+    service = client.app.state.service
+    analysis = service.ready(aid)
+    analysis.mode = "live"
+    parse_calls = 0
+
+    def handler(request):
+        nonlocal parse_calls
+        body = json.loads(request.content)
+        if "response_format" in body:
+            parse_calls += 1
+            cids = [quotes[2]["document_id"]] if parse_calls == 1 else []
+            return completion({"role": "assistant", "content": AnswerDraft(
+                answer="CALCULATION: Vendor C is recommended.", citation_ids=cids,
+                evidence_absent=False, conflict=False).model_dump_json()})
+        return completion({"role": "assistant", "content": None, "tool_calls": [{
+            "id": "call_1", "type": "function", "function": {"name": "compare_vendors", "arguments": "{}"}}]})
+
+    provider = provider_for(service.settings, handler)
+    result = ask(analysis, AskRequest(question="Which vendor is recommended?"), service.index(analysis), provider)
+    assert parse_calls == 2
+    assert result.comparison is not None
+    assert "Vendor C" in result.answer
