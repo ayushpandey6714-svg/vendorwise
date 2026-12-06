@@ -11,10 +11,6 @@ Compare up to 5 vendor laptop quotations (in INR) with exact arithmetic audits, 
 ![Pydantic](https://img.shields.io/badge/Pydantic-v2-E92063?style=flat)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)
 
-<p align="center">
-  <img src="docs/01-overview.png" alt="VendorWise overview" width="420">
-</p>
-
 > ⏳ **Note:** the live demo runs on Render's free tier, so the first load can take **30–60 seconds** while the server wakes up.
 > You can try it without uploading anything by using the built-in sample quotes.
 
@@ -34,43 +30,40 @@ Procurement teams often compare several vendor quotes as PDFs. Checking them by 
 6. **Cited document Q&A (RAG).** Ask questions such as *"Is battery replacement covered under warranty?"* and get answers tied to page-level citations. Citations that were not actually retrieved are automatically rejected.
 7. **Audit report export.** Download a Markdown report that includes the source passages.
 
+The app has four tabs: **Comparison**, **Extracted Data & Evidence**, **What-If Simulator** and **Document Q&A**.
+
 ---
 
-## 📸 A Walkthrough (sample run on the built-in synthetic quotes)
+## 🔎 Example Run (built-in synthetic quotes)
 
-### 1. Comparison: compliance matrix and cost audit
+**Comparison result for 3 vendors**
 
-<img src="docs/02-comparison.png" alt="Comparison tab with compliance matrix and cost chart" width="520">
+| Vendor | Qty | RAM | Storage | Warranty | Delivery | Budget | Calculated total | Eligible |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Vendor A | PASS | PASS | PASS | FAIL | PASS | PASS | ₹1,080,000 | No |
+| Vendor B | PASS | PASS | PASS | PASS | FAIL | PASS | ₹1,160,000 | No |
+| Vendor C | PASS | PASS | PASS | PASS | PASS | PASS | ₹1,190,000 | **Yes** |
 
-Each vendor is checked against every requirement. Here Vendor A fails on warranty, Vendor B fails on delivery, and Vendor C is the only eligible offer.
+Vendor A fails on warranty, Vendor B fails on delivery, so Vendor C is the only eligible offer.
 
-### 2. Extracted data and evidence
-
-<img src="docs/03-extracted-evidence.png" alt="Extracted fields with source evidence" width="520">
-
-Every extracted field can be inspected and traced back to a page and passage in the PDF.
-
-### 3. Deterministic audit
-
-<img src="docs/04-deterministic-audit.png" alt="Deterministic calculation breakdown" width="520">
-
-The final total is rebuilt step by step in Python and compared with the total stated in the quote:
+**How the total for Vendor C is verified**
 
 ```
-20 × INR 50,000        = INR 1,000,000.00
-Discount deducted      = INR 0.00
-Shipping added         = INR 10,000.00
+20 × INR 50,000              = INR 1,000,000.00
+Discount deducted            = INR 0.00
+Shipping added               = INR 10,000.00
 Tax (on discounted subtotal) = INR 180,000.00
-Calculated final total = INR 1,190,000.00  ✔ matches stated total
+Calculated final total       = INR 1,190,000.00  ✔ matches stated total
 ```
 
 Charges that are already included in the unit price are not added again.
 
-### 4. Cited document Q&A
+**Cited Q&A example**
 
-<img src="docs/05-cited-qa.png" alt="Cited question answering over quotations" width="520">
+Question: *"4 month warranty"*
+Answer: the documents do not establish a 4-month warranty. Vendor A specifies 12 months from delivery and Vendor C specifies 36 months from delivery, each with a citation to the PDF page where it appears.
 
-When the documents don't support the question's premise (here, a 4-month warranty), the answer says so and cites the real warranty terms instead of guessing.
+When the documents don't support the premise of a question, the answer says so instead of guessing.
 
 ---
 
@@ -258,7 +251,6 @@ vendorwise/
 │   ├── storage.py       # Session and analysis storage
 │   ├── config.py        # Typed environment configuration
 │   └── report.py        # Markdown report builder
-├── docs/                # README images
 ├── samples/             # Synthetic sample quotations (A, B, C)
 ├── tests/               # 64 unit and integration tests
 ├── evaluation/          # Evaluation scripts and held-out data
