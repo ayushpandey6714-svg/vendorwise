@@ -128,23 +128,6 @@ flowchart TD
 
 ---
 
-## 📊 Evaluation
-
-<!-- Fill these from your evaluation/ folder. Use real numbers only. Delete any row you have not measured. -->
-
-Evaluated on **[N] quotations** from the held-out set in [`evaluation/`](evaluation/).
-
-| What was measured | Result |
-| --- | --- |
-| Total extracted correctly | [X / N] |
-| Specs (RAM, storage, warranty) extracted correctly | [X / N] |
-| Retrieval hit rate (correct page in top-k) | [X %] at k = [k] |
-| Compliance verdict matches manual check | [X / N] |
-
-Method: [one or two lines on how you measured, e.g. compared against manually labelled answers].
-
----
-
 ## 🛠️ Tech Stack
 
 | Layer | Technologies |
